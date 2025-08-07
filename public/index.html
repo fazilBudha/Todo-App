@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Todo App with Timestamp</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-950 text-white min-h-screen flex flex-col">
+
+  <!-- Navbar -->
+  <nav class="bg-gray-800 py-4 shadow">
+    <div class="container mx-auto px-4 text-center text-xl font-semibold">
+      📝 Full Todo Tracker
+    </div>
+  </nav>
+
+  <!-- Main Content -->
+  <main class="flex-grow container mx-auto px-4 py-8">
+    <form id="todo-form" enctype="multipart/form-data" class="flex flex-col gap-2 max-w-md mx-auto mb-8">
+      <input type="text" id="todo-input" placeholder="Enter your task" class="px-4 py-2 rounded text-black" required />
+      <input type="file" id="todo-image" accept="image/*" class="text-sm text-gray-400" />
+      <button class="bg-blue-600 hover:bg-blue-700 px-4 py-2 rounded">Add</button>
+    </form>
+
+    <ul id="todo-list" class="max-w-md mx-auto space-y-4">
+      <!-- Todos will go here -->
+    </ul>
+  </main>
+
+  <!-- Footer -->
+  <footer class="bg-gray-800 py-4 text-center text-sm text-gray-400">
+    Built by Fazil · &copy; <span id="year"></span>
+  </footer>
+
+  <script>
+    const form = document.getElementById('todo-form');
+    const input = document.getElementById('todo-input');
+    const imageInput = document.getElementById('todo-image');
+    const list = document.getElementById('todo-list');
+    document.getElementById('year').textContent = new Date().getFullYear();
+
+    const formatTime = (iso) => {
+      const date = new Date(iso);
+      return `${date.toLocaleDateString()} ${date.toLocaleTimeString()}`;
+    };
+
+    async function loadTodos() {
+      const res = await fetch('/api/todos');
+      const todos = await res.json();
+      list.innerHTML = '';
+      todos.forEach(addTodoToDOM);
+    }
+
+    function addTodoToDOM(todo) {
+      const li = document.createElement('li');
+      li.className = 'bg-gray-800 p-4 rounded flex justify-between items-start';
+
+      const left = document.createElement('div');
+      left.innerHTML = `
+        <p class="font-medium">${todo.text}</p>
+        <p class="text-xs text-gray-400">Created at: ${formatTime(todo.createdAt)}</p>
+      `;
+      if (todo.imageUrl) {
+        const img = document.createElement('img');
+        img.src = todo.imageUrl;
+        img.className = 'mt-2 max-w-xs rounded';
+        left.appendChild(img);
+      }
+
+      const right = document.createElement('div');
+      right.className = 'space-x-2';
+
+      const updateBtn = document.createElement('button');
+      updateBtn.textContent = '✏️';
+      updateBtn.className = 'px-2 py-1 bg-yellow-500 rounded';
+      updateBtn.onclick = async () => {
+        const newText = prompt('Edit task:', todo.text);
+        if (!newText) return;
+        const res = await fetch(`/api/todos/${todo.id}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text: newText })
+        });
+        if (res.ok) loadTodos();
+      };
+
+      const deleteBtn = document.createElement('button');
+      deleteBtn.textContent = '🗑️';
+      deleteBtn.className = 'px-2 py-1 bg-red-600 rounded';
+      deleteBtn.onclick = async () => {
+        await fetch(`/api/todos/${todo.id}`, { method: 'DELETE' });
+        loadTodos();
+      };
+
+      right.appendChild(updateBtn);
+      right.appendChild(deleteBtn);
+      li.appendChild(left);
+      li.appendChild(right);
+      list.appendChild(li);
+    }
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const text = input.value.trim();
+      const image = imageInput.files[0];
+
+      if (!text) return;
+
+      const formData = new FormData();
+      formData.append('text', text);
+      if (image) formData.append('image', image);
+
+      const res = await fetch('/api/todos', {
+        method: 'POST',
+        body: formData
+      });
+
+      if (res.ok) {
+        input.value = '';
+        imageInput.value = '';
+        loadTodos();
+      }
+    });
+
+    loadTodos();
+  </script>
+</body>
+</html>
